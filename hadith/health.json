@@ -1,25 +1,26 @@
 {
-  "checked_at": "2026-11-27T19:51+03:00",
+  "checked_at": "2026-11-29T01:13+03:00",
   "ok": true,
   "problems": [],
-  "fixed": [],
+  "fixed": [
+    "2026-12-04 (hadith-salima-v2.mp4) was missing from the Buffer queue; queued it again."
+  ],
   "info": [
-    "Posted: hadith-fajr-v2.mp4 (Fri 27 Nov 03:59) at Fri 27 Nov 03:59 https://www.instagram.com/reel/DgOcp-HqLgd/",
     "Posted: hadith-dalla-v6.mp4 (Fri 27 Nov 18:00) at Fri 27 Nov 18:02 https://www.instagram.com/reel/DgP9Ex7tXz6/",
     "Posted: hadith-dalla-v7.mp4 (Fri 27 Nov 19:00) at Fri 27 Nov 19:01 https://www.instagram.com/reel/DgQDy4vJoXn/",
-    "hadith-buffer.yml: 7 successful run(s) in the last 26 hours, 0 failed."
+    "Posted: hadith-adawam-v3.mp4 (Fri 27 Nov 21:00) at Fri 27 Nov 21:02 https://www.instagram.com/reel/DgQRq33hDeL/",
+    "Posted: hadith-niyyat-v2.mp4 (Sat 28 Nov 18:00) at Sat 28 Nov 18:02 https://www.instagram.com/reel/DgSh9JGBCg4/",
+    "hadith-buffer.yml: 3 successful run(s) in the last 26 hours, 0 failed."
   ],
-  "videos_left": 34,
+  "videos_left": 32,
   "last_date": "2026-12-31",
   "queued": [
-    "2026-11-27 21:00",
-    "2026-11-28 18:00",
     "2026-11-29 18:00",
     "2026-11-30 18:00",
     "2026-12-01 18:00",
-    "2026-12-02 18:00"
+    "2026-12-02 18:00",
+    "2026-12-03 18:00",
+    "2026-12-04 18:00"
   ],
-  "queued_extras": [
-    "hadith-adawam-v3.mp4 at Fri 27 Nov 21:00"
-  ]
+  "queued_extras": []
 }
