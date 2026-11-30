@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Daily health check for the Haditho_97 posting (runs on GitHub Actions).
 
-Checks, using the hadith Buffer account (BUFFER_API_KEY) and the files in hadith/:
+Checks, using the hadith Buffer account (BUFFER_API_KEY) and the files in hadith/,
+for every connected platform (Instagram, plus TikTok etc. once connected in Buffer):
   1. posts due in the last 36 hours really went out (Buffer status "sent")
   2. the Buffer queue holds exactly one post for every scheduled day in the
      queue_ahead window, at the right time, with no duplicates or strays
@@ -84,16 +85,18 @@ def post_fields() -> str:
     return " ".join(out or ["id", "status", "dueAt", "text"])
 
 
-def buffer_posts() -> tuple[dict, list[dict]]:
+def buffer_posts(svc: str = "instagram") -> tuple[dict | None, list[dict]]:
     orgs = post.gql("query { account { organizations { id name } } }")["account"]["organizations"]
     channel = None
     for o in orgs:
         for c in post.gql("query($org: OrganizationId!) { channels(input: {organizationId: $org}) "
                           "{ id name service isDisconnected isLocked isQueuePaused } }", {"org": o["id"]})["channels"]:
-            if c["service"].lower() == "instagram" and post.channel_wanted("instagram", c["name"]):
+            if c["service"].lower() == svc and post.channel_wanted(svc, c["name"]):
                 channel = (o["id"], c)
     if not channel:
-        raise SystemExit("No haditho_97 Instagram channel in the hadith Buffer account")
+        if svc in post.CONFIG["platforms"]:
+            raise SystemExit(f"No haditho_97 {svc} channel in the hadith Buffer account")
+        return None, []  # optional platform, not connected
     org, ch = channel
     fields = post_fields()
     found: dict[str, dict] = {}
@@ -195,20 +198,52 @@ def run_queue(env_extra: dict) -> bool:
     return r.returncode == 0
 
 
+LABELS = {"instagram": "Instagram", "tiktok": "TikTok", "youtube": "YouTube", "facebook": "Facebook"}
+
+
+def expected_text(e: dict, svc: str) -> str:
+    """The caption post.py sends to this platform."""
+    text = post.reach_caption(e)
+    if svc == "tiktok":
+        text = post.limit_hashtags(text, int(post.CONFIG.get("tiktok_max_hashtags", 5)))
+    return text
+
+
 def check(final: bool) -> dict:
+    sched = post.SCHEDULE["videos"]
+    queued: dict[str, list[str]] = {}
+    extras: list[str] = []
+    for svc in post.all_platforms():
+        if svc not in LABELS:
+            continue
+        res = check_channel(svc, final)
+        if res is not None:
+            queued[svc], ex = res
+            extras += ex
+    return {**check_videos(sched, final), "queued": queued.get("instagram", []), "queued_by_platform": queued,
+            "queued_extras": extras}
+
+
+def check_channel(svc: str, final: bool) -> tuple[list[str], list[str]] | None:
+    """Sections 1-3 for one Buffer channel. Problems on other platforms are prefixed with their name."""
+    label = LABELS[svc]
+    pre = "" if svc == "instagram" else f"{label}: "
     posted = post.load_posted()
     sched = post.SCHEDULE["videos"]
     by_file = {e["file"]: e for e in sched}
-    ch, bposts = buffer_posts()
+    ch, bposts = buffer_posts(svc)
+    if ch is None:
+        return None
+    start = len(problems), len(fixed), len(info)
     byid = {p["id"]: p for p in bposts}
     for flag in ("isDisconnected", "isLocked", "isQueuePaused"):
         if ch.get(flag):
-            problems.append(f"The Buffer Instagram channel is {flag[2:].lower()}: nothing will post until it is fixed in Buffer.")
+            problems.append(f"The Buffer {label} channel is {flag[2:].lower()}: nothing will post until it is fixed in Buffer.")
 
     # id -> (posted key, record)
     known = {}
     for key, rec in posted.items():
-        ig = rec.get("instagram")
+        ig = rec.get(svc)
         if isinstance(ig, dict) and ig.get("buffer_post_id") and (ts(ig.get("queued_at")) or NOW) >= HADITH_BUFFER_SINCE:
             known[ig["buffer_post_id"]] = (key, rec)
 
@@ -219,7 +254,7 @@ def check(final: bool) -> dict:
     for pid, (key, rec) in known.items():
         bp = byid.get(pid)
         # Buffer's own time wins: a post may have been moved in Buffer after it was queued.
-        due = ts((bp or {}).get("dueAt")) or ts((bp or {}).get("sentAt")) or ts(rec["instagram"].get("due"))
+        due = ts((bp or {}).get("dueAt")) or ts((bp or {}).get("sentAt")) or ts(rec[svc].get("due"))
         if due and NOW - timedelta(hours=36) <= due <= NOW - timedelta(minutes=5):
             recent.append((due, pid, key, rec))
     for due, pid, key, rec in sorted(recent):
@@ -237,20 +272,20 @@ def check(final: bool) -> dict:
                 problems.append(f"Caption of {name} {issue}.")
         elif bp and bp["status"] == "error":
             err = json.dumps(bp.get("error") or bp.get("errorMessage") or "")[:200]
-            if "instagram_failed" in rec or final:
+            if f"{svc}_failed" in rec or final:
                 problems.append(f"Buffer could not publish {name} {err}. Already retried once; needs a look.")
             else:
                 if not DRY_RUN:
-                    rec["instagram_failed"] = rec.pop("instagram")
+                    rec[f"{svc}_failed"] = rec.pop(svc)
                     post.save_posted(posted)
-                ok = run_queue({"POST_FILE": rec["file"]})
+                ok = run_queue({"POST_FILE": rec["file"]})  # post.py only fills the platforms missing for that day
                 (fixed if ok else problems).append(f"{name} failed in Buffer {err}; " + ("re-posted it, due in about 10 minutes." if ok else "re-posting it also failed."))
         elif bp and bp["status"] == "scheduled":
             if NOW - due > timedelta(minutes=45):
                 problems.append(f"{name} is still waiting in Buffer {int((NOW - due).total_seconds() // 60)} minutes after its time.")
         else:
             # Not in Buffer under that id. Look for a sent post with the same caption.
-            cap = norm_text(by_file.get(rec["file"], {}).get("caption", ""))
+            cap = norm_text(expected_text(by_file[rec["file"]], svc)) if rec["file"] in by_file else ""
             twin = next((p for p in bposts if p["status"] == "sent" and cap and norm_text(p.get("text")) == cap), None)
             if twin:
                 info.append(f"Posted: {name} (found by caption)")
@@ -262,7 +297,7 @@ def check(final: bool) -> dict:
         if post.is_extra(e) or e["date"] != TODAY.isoformat():
             continue
         elsewhere = any(r.get("file") == e["file"] for k, r in posted.items() if k != e["date"])
-        if not elsewhere and (e["date"] not in posted or not any(k.startswith("instagram") for k in posted[e["date"]])):
+        if not elsewhere and (e["date"] not in posted or not any(k == svc for k in posted[e["date"]])):
             if post.due_time(datetime.fromisoformat(e["date"]).date()) <= NOW + timedelta(minutes=11) and not final:
                 ok = run_queue({"POST_FILE": e["file"]})
                 (fixed if ok else problems).append(f"{e['date']} ({e['file']}) was never queued; " + ("posting it now." if ok else "posting it failed."))
@@ -270,15 +305,16 @@ def check(final: bool) -> dict:
     # 3. the queue window
     window = [e for e in post.upcoming(TODAY)]
     scheduled = [p for p in bposts if p["status"] == "scheduled"]
+    extras: list[str] = []
     seen_ids = set()
     for e in window:
         rec = posted.get(e["date"], {})
-        ig = rec.get("instagram") or {}
+        ig = rec.get(svc) or {}
         bp = byid.get(ig.get("buffer_post_id", ""))
         want = post.due_time(datetime.fromisoformat(e["date"]).date())
         if bp and bp["status"] == "sent":
             continue
-        if e["date"] in handled or "instagram_failed" in rec:
+        if e["date"] in handled or f"{svc}_failed" in rec:
             continue
         if any(r.get("file") == e["file"] for k, r in posted.items() if k != e["date"]):
             continue  # posted under another key; post.py never queues it twice
@@ -289,8 +325,8 @@ def check(final: bool) -> dict:
                 problems.append(f"{e['date']} ({e['file']}) is not queued in Buffer.")
             else:
                 if ig and not DRY_RUN:
-                    n = sum(1 for k in rec if k.startswith("instagram_lost"))
-                    rec[f"instagram_lost{n or ''}"] = rec.pop("instagram")
+                    n = sum(1 for k in rec if k.startswith(f"{svc}_lost"))
+                    rec[f"{svc}_lost{n or ''}"] = rec.pop(svc)
                     post.save_posted(posted)
                 needs_queue = True
                 fixed.append(f"{e['date']} ({e['file']}) was missing from the Buffer queue; queued it again.")
@@ -299,12 +335,11 @@ def check(final: bool) -> dict:
         due = ts(bp.get("dueAt"))
         if due and abs((due - want).total_seconds()) > 120 and want > NOW + timedelta(minutes=11):
             problems.append(f"{e['date']} is queued for {local(due)}, not {local(want)}.")
-        if norm_text(bp.get("text")) != norm_text(e["caption"]):
+        if norm_text(bp.get("text")) != norm_text(expected_text(e, svc)):
             problems.append(f"{e['date']} caption in Buffer differs from schedule.json.")
         issue = caption_issue(bp.get("text") or "")
         if issue:
             problems.append(f"{e['date']} caption {issue}.")
-    extras = []
     for p in scheduled:
         if p["id"] in seen_ids:
             continue
@@ -334,6 +369,12 @@ def check(final: bool) -> dict:
         if not run_queue({}):
             problems.append("Re-queueing the missing posts failed (see the run log).")
 
+    for lst, n0 in ((problems, start[0]), (fixed, start[1]), (info, start[2])):
+        lst[n0:] = [x if x.startswith(pre) else pre + x for x in lst[n0:]]
+    return (sorted(f"{(ts(p.get('dueAt')) or NOW).astimezone(TZ):%Y-%m-%d %H:%M}" for p in scheduled), extras)
+
+
+def check_videos(sched: list[dict], final: bool) -> dict:
     # 4. remaining videos
     left = [e for e in sched if not post.is_extra(e) and e["date"] > TODAY.isoformat()]
     dates = sorted(e["date"] for e in left)
@@ -369,8 +410,6 @@ def check(final: bool) -> dict:
     return {
         "videos_left": len(left),
         "last_date": dates[-1] if dates else None,
-        "queued": sorted(f"{(ts(p.get('dueAt')) or NOW).astimezone(TZ):%Y-%m-%d %H:%M}" for p in scheduled),
-        "queued_extras": extras,
     }
 
 
