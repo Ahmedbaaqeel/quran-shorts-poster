@@ -539,7 +539,8 @@ def cmd_requeue(args: argparse.Namespace) -> int:
     pages = os.environ.get("PAGES_URL", "").rstrip("/")
     base = os.environ.get("VIDEO_BASE_URL", "").rstrip("/") or (f"{pages}/v" if pages else "")
     sizes = {e["file"]: e["size"] for e in SCHEDULE["videos"]}
-    for f in sorted({posted[d]["file"] for d, _, _ in waiting}):
+    # The files that will be queued again are the ones schedule.json now lists for those days.
+    for f in sorted({e["file"] for d, _, _ in waiting for e in SCHEDULE["videos"] if e["date"] == d}):
         if base and not url_ready(f"{base}/{f}", sizes.get(f, -1)):
             raise SystemExit(f"{base}/{f} is not reachable; nothing was removed from Buffer.")
     for day, svc, pid in waiting:
