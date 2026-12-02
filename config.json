@@ -23,6 +23,6 @@
     "facebook"
   ],
   "schedule_until": "2027-01-31",
-  "instagram_trial_reels": "alternate",
+  "instagram_trial_reels": "off",
   "instagram_trial_graduation": "performance"
 }
