@@ -1,21 +1,21 @@
 {
-  "checked_at": "2026-12-02T16:15+03:00",
+  "checked_at": "2026-12-03T20:29+03:00",
   "ok": true,
   "problems": [],
   "fixed": [],
   "info": [
-    "Posted: hadith-khayran-v2.mp4 (Tue 01 Dec 18:00) at Tue 01 Dec 18:11 https://www.instagram.com/reel/DgaRA-CqbCx/",
+    "Posted: hadith-abwab-h1.mp4 (Wed 02 Dec 18:00) at Wed 02 Dec 18:04 https://www.instagram.com/reel/Dgc1QTkB2s3/",
+    "Posted: hadith-ghayb-h1.mp4 (Thu 03 Dec 18:00) at Thu 03 Dec 18:27 https://www.instagram.com/reel/DgfcZReCoDr/",
     "hadith-buffer.yml: 2 successful run(s) in the last 26 hours, 0 failed."
   ],
-  "videos_left": 5,
-  "last_date": "2026-12-07",
+  "videos_left": 28,
+  "last_date": "2026-12-31",
   "queued": [
-    "2026-12-02 18:00",
-    "2026-12-03 18:00",
     "2026-12-04 18:00",
     "2026-12-05 18:00",
     "2026-12-06 18:00",
-    "2026-12-07 18:00"
+    "2026-12-07 18:00",
+    "2026-12-08 18:00"
   ],
   "queued_extras": []
 }
