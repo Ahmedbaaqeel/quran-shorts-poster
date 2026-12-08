@@ -1,24 +1,21 @@
 {
-  "checked_at": "2026-12-07T01:28+03:00",
+  "checked_at": "2026-12-08T07:35+03:00",
   "ok": true,
   "problems": [],
-  "fixed": [
-    "2026-12-12 (hadith-nuzul-h1.mp4) was missing from the Buffer queue; queued it again."
-  ],
+  "fixed": [],
   "info": [
-    "Posted: hadith-layl-h1.mp4 (Sat 05 Dec 18:00) at Sat 05 Dec 18:07 https://www.instagram.com/reel/Dgkj2Ulo0S-/",
-    "Posted: hadith-rahma-h1.mp4 (Sun 06 Dec 18:00) at Sun 06 Dec 18:06 https://www.instagram.com/reel/DgnIi92OdNi/",
-    "hadith-buffer.yml: 3 successful run(s) in the last 26 hours, 0 failed."
+    "Posted: hadith-hirra-h1.mp4 (Mon 07 Dec 18:00) at Mon 07 Dec 18:46 https://www.instagram.com/reel/Dgpxs19Btis/",
+    "hadith-buffer.yml: 2 successful run(s) in the last 26 hours, 0 failed."
   ],
-  "videos_left": 24,
+  "videos_left": 23,
   "last_date": "2026-12-31",
   "queued": [
-    "2026-12-07 18:00",
     "2026-12-08 18:00",
     "2026-12-09 18:00",
     "2026-12-10 18:00",
     "2026-12-11 18:00",
-    "2026-12-12 18:00"
+    "2026-12-12 18:00",
+    "2026-12-13 18:00"
   ],
   "queued_extras": []
 }
