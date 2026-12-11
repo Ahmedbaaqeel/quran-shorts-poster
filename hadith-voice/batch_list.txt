@@ -1,2 +1,19 @@
-# cat hadith (Jos 2026-11-27)
-hirra
+adhan
+baqara
+bayt
+bilal
+bukur
+duha
+hamd
+istighfar
+juwayriya
+madja
+makarih
+matar
+musalla
+rawatib
+rih
+saa
+sayyib
+tahlil
+tasbih
