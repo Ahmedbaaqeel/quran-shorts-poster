@@ -1,13 +1,13 @@
-name: Haditho_97 daily health check
+name: Daily health check (both accounts)
 
-# After each 6 PM Riyadh post: checks that the post went out, that the Buffer
-# queue is full (no gaps or duplicates), that every remaining day has its video
-# and caption, and that the Buffer workflow is healthy. Fixes what it safely
-# can (re-queues missing posts, removes duplicates, retries a failed post once)
-# and writes the result to hadith/health.json.
+# Checks both posting accounts the same way: due posts went out on every
+# platform, the Buffer queues are full and clean, videos and captions are
+# ready, and no GitHub run failed. Fixes what it safely can and writes
+# health.json. Started at 21:10 Riyadh by a scheduled task; the cron below is
+# the backup and skips itself when a check already ran in the last hour.
 on:
   schedule:
-    - cron: "37 15 * * *"
+    - cron: "37 18 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -20,39 +20,55 @@ permissions:
   actions: read
 
 concurrency:
-  group: hadith-buffer
+  group: health-check
   cancel-in-progress: false
 
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
-      ACCOUNT: hadith
-      BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY_HADITH }}
+      BUFFER_API_KEY_QURAN: ${{ secrets.BUFFER_API_KEY }}
+      BUFFER_API_KEY_HADITH: ${{ secrets.BUFFER_API_KEY_HADITH }}
       GITHUB_TOKEN: ${{ github.token }}
-      VIDEO_BASE_URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/hadith/videos
+      QURAN_VIDEO_BASE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/v
+      HADITH_VIDEO_BASE_URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/hadith/videos
       DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
     steps:
+      - name: Skip the backup run if a check already ran
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            since=$(date -u -d '-60 min' +%FT%TZ)
+            n=$(gh api "repos/${{ github.repository }}/actions/workflows/hadith-health.yml/runs?event=workflow_dispatch&created=%3E$since" --jq '[.workflow_runs[] | select(.conclusion=="success" or .status!="completed")] | length')
+            if [ "$n" != "0" ]; then echo "A check already ran in the last hour; skipping."; echo "skip=1" >> "$GITHUB_OUTPUT"; fi
+          fi
+
       - uses: actions/checkout@v4
+        if: ${{ !steps.gate.outputs.skip }}
 
       - uses: actions/setup-python@v5
+        if: ${{ !steps.gate.outputs.skip }}
         with:
           python-version: "3.12"
 
       - name: Make sure ffmpeg is there (hook card check)
+        if: ${{ !steps.gate.outputs.skip }}
         run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
 
-      - name: Check and fix
-        run: python hadith_health.py
+      - name: Check and fix both accounts
+        if: ${{ !steps.gate.outputs.skip }}
+        run: python health.py
 
       - name: Save the result
-        if: always()
+        if: ${{ always() && !steps.gate.outputs.skip }}
         run: |
-          if [ -n "$(git status --porcelain hadith/posted.json hadith/health.json)" ]; then
+          if [ -n "$(git status --porcelain health.json posted.json hadith/posted.json)" ]; then
             git config user.name "quran-shorts poster"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add hadith/posted.json hadith/health.json
-            git commit -m "Haditho_97 health check $(date -u +%F)"
+            git add health.json posted.json hadith/posted.json
+            git commit -m "Health check $(date -u +%F)"
             for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 10; done
           fi
