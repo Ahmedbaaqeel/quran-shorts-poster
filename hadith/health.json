@@ -1,21 +1,20 @@
 {
-  "checked_at": "2026-12-11T10:46+03:00",
+  "checked_at": "2026-12-12T10:49+03:00",
   "ok": true,
   "problems": [],
   "fixed": [],
   "info": [
-    "Posted: hadith-sayyib-h1.mp4 (Thu 10 Dec 18:00) at Thu 10 Dec 18:12 https://www.instagram.com/reel/DgxcRcpIeJ8/",
-    "Posted: hadith-saa-h1.mp4 (Thu 10 Dec 21:42) at Thu 10 Dec 21:46 https://www.instagram.com/reel/Dgx02bQIBn8/",
-    "hadith-buffer.yml: 2 successful run(s) in the last 26 hours, 0 failed."
+    "hadith-buffer.yml: 3 successful run(s) in the last 26 hours, 0 failed."
   ],
-  "videos_left": 20,
+  "videos_left": 19,
   "last_date": "2026-12-31",
   "queued": [
     "2026-12-12 18:00",
     "2026-12-13 18:00",
     "2026-12-14 18:00",
     "2026-12-15 18:00",
-    "2026-12-16 18:00"
+    "2026-12-16 18:00",
+    "2026-12-17 18:00"
   ],
   "queued_extras": []
 }
