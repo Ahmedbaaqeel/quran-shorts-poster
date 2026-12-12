@@ -164,7 +164,7 @@ def account_check(name: str, out_path: str) -> int:
             return f"{e['file']} size does not match schedule.json"
         return None
 
-    def caption_issue(text: str) -> str | None:
+    def caption_issue(text: str, svc: str = "instagram") -> str | None:
         if not norm_text(text):
             return "is empty"
         if acct["arabic_only"]:
@@ -172,7 +172,7 @@ def account_check(name: str, out_path: str) -> int:
             bad = sorted(w for w in words if w not in ALLOWED_LATIN)
             if bad:
                 return "has non-Arabic words: " + ", ".join(bad[:6])
-            if "#Haditho_97" not in text:
+            if "#Haditho_97" not in text and svc != "tiktok":  # TikTok keeps only 5 hashtags
                 return "is missing #Haditho_97"
         return None
 
@@ -250,7 +250,7 @@ def account_check(name: str, out_path: str) -> int:
                     vid = post.DATA / "videos" / rec["file"]
                     if vid.exists() and has_hook(vid) is False:
                         problems.append(f"{nm} went out without the hook card at the start.")
-                issue = caption_issue(bp.get("text") or "")
+                issue = caption_issue(bp.get("text") or "", svc)
                 if issue and key >= "2026-11-28":
                     problems.append(f"Caption of {nm} {issue}.")
             elif bp and bp["status"] == "error":
@@ -277,6 +277,8 @@ def account_check(name: str, out_path: str) -> int:
         for f, svcs in retry.items():
             ok = run_queue({"POST_FILE": f}, f"retry {f}")
             fix(f"retried {f} on {', '.join(svcs)} after Buffer failed (goes out in about 10 minutes)", ok)
+        if retry and not DRY_RUN:
+            posted = post.load_posted()  # post.py changed it; never write back a stale copy
 
         # 2. today's post never queued on some platform
         for e in sched:
@@ -290,6 +292,8 @@ def account_check(name: str, out_path: str) -> int:
                 ok = run_queue({"POST_FILE": e["file"]}, f"today {e['file']}")
                 fix(f"today's {e['file']} was never queued on {', '.join(missing)}; posting it now", ok)
                 handled |= {(e["date"], s) for s in missing}
+                if not DRY_RUN:
+                    posted = post.load_posted()
 
         # 3. the queue window
         needs_queue = False
@@ -380,7 +384,7 @@ def account_check(name: str, out_path: str) -> int:
                 if issue:
                     problems.append(f"{e['date']}: {issue}.")
                 for svc in channels:
-                    issue = caption_issue(expected_text(e, svc))
+                    issue = caption_issue(expected_text(e, svc), svc)
                     if issue:
                         problems.append(f"{e['date']} {svc} caption {issue}.")
                         break
