@@ -1,21 +1,22 @@
 {
-  "checked_at": "2026-12-16T10:27+03:00",
+  "checked_at": "2026-12-17T01:45+03:00",
   "ok": true,
   "problems": [],
   "fixed": [],
   "info": [
     "Posted: hadith-adhan-h1.mp4 (Tue 15 Dec 18:00) at Tue 15 Dec 18:11 https://www.instagram.com/reel/Dg-ULXIAgLw/",
-    "hadith-buffer.yml: 3 successful run(s) in the last 26 hours, 0 failed."
+    "Posted: hadith-kalb-h1.mp4 (Wed 16 Dec 18:00) at Wed 16 Dec 18:10 https://www.instagram.com/reel/DhA5EHchTAT/",
+    "hadith-buffer.yml: 4 successful run(s) in the last 26 hours, 0 failed."
   ],
-  "videos_left": 15,
+  "videos_left": 14,
   "last_date": "2026-12-31",
   "queued": [
-    "2026-12-16 18:00",
     "2026-12-17 18:00",
     "2026-12-18 18:00",
     "2026-12-19 18:00",
     "2026-12-20 18:00",
-    "2026-12-21 18:00"
+    "2026-12-21 18:00",
+    "2026-12-22 18:00"
   ],
   "queued_extras": []
 }
