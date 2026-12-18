@@ -8,6 +8,7 @@ Checks, using the hadith Buffer account (BUFFER_API_KEY) and the files in hadith
   3. every scheduled day through the end of the schedule has its video file
      (right size, hook card at the start) and an Arabic-only caption
   4. the Haditho_97 Buffer workflow ran recently without failures
+  5. TikTok posts due in the last 36 hours went out (report only, no auto-fix)
 
 Safe fixes it makes on its own (unless DRY_RUN=1):
   - a queued post missing from Buffer is queued again (post.py queue)
@@ -374,9 +375,65 @@ def check(final: bool) -> dict:
     }
 
 
+def check_tiktok() -> None:
+    """Report-only check of the TikTok channel: did the posts due in the last 36 hours go out?"""
+    posted = post.load_posted()
+    tracked = [(k, r) for k, r in posted.items() if isinstance(r.get("tiktok"), dict) and r["tiktok"].get("buffer_post_id")]
+    if not tracked:
+        return
+    orgs = post.gql("query { account { organizations { id name } } }")["account"]["organizations"]
+    chan = None
+    for o in orgs:
+        for c in post.gql("query($org: OrganizationId!) { channels(input: {organizationId: $org}) "
+                          "{ id name service isDisconnected isLocked isQueuePaused } }", {"org": o["id"]})["channels"]:
+            if c["service"].lower() == "tiktok" and post.channel_wanted("tiktok", c["name"]):
+                chan = (o["id"], c)
+    if not chan:
+        problems.append("TikTok: no haditho_97 TikTok channel in the hadith Buffer account (disconnected?).")
+        return
+    org, ch = chan
+    for flag in ("isDisconnected", "isLocked", "isQueuePaused"):
+        if ch.get(flag):
+            problems.append(f"The Buffer TikTok channel is {flag[2:].lower()}: TikTok posts will not go out until it is fixed in Buffer.")
+    byid: dict[str, dict] = {}
+    fields = post_fields()
+    for status in ("scheduled", "sent", "error"):
+        try:
+            res = post.gql("query($i: PostsInput!) { posts(input: $i, first: 50) "
+                           f"{{ edges {{ node {{ {fields} }} }} }} }}",
+                           {"i": {"organizationId": org, "filter": {"channelIds": [ch["id"]], "status": [status]}}})["posts"]
+        except SystemExit as exc:
+            problems.append(f"TikTok: could not read Buffer '{status}' posts: {exc}")
+            continue
+        for e in res["edges"]:
+            n = e["node"]
+            n["status"] = str(n.get("status") or status).lower()
+            byid[n["id"]] = n
+    for key, rec in sorted(tracked):
+        tk = rec["tiktok"]
+        bp = byid.get(tk["buffer_post_id"])
+        due = ts((bp or {}).get("dueAt")) or ts((bp or {}).get("sentAt")) or ts(tk.get("due"))
+        if not due or not (NOW - timedelta(hours=36) <= due <= NOW - timedelta(minutes=5)):
+            continue
+        name = f"TikTok {rec['file']} ({local(due)})"
+        if bp and bp["status"] == "sent":
+            info.append(f"Posted: {name} at {local(ts(bp.get('sentAt')))}")
+        elif bp and bp["status"] == "error":
+            problems.append(f"{name}: Buffer could not publish it. Re-post with hadith-buffer.yml post_file={rec['file']}.")
+        elif bp and bp["status"] == "scheduled":
+            if NOW - due > timedelta(minutes=45):
+                problems.append(f"{name} is still waiting in Buffer {int((NOW - due).total_seconds() // 60)} minutes after its time.")
+        else:
+            problems.append(f"{name} is not in Buffer (deleted?). Not sure it went out.")
+
+
 def main() -> int:
     first = check(final=False)
     workflow_runs()
+    try:
+        check_tiktok()
+    except SystemExit as exc:
+        problems.append(f"TikTok check failed: {exc}")
     if fixed and not DRY_RUN:
         # Re-read Buffer and posted.json after the fixes and report what is still wrong.
         before = list(problems)
